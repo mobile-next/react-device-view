@@ -64,6 +64,15 @@ export class ConnectionError extends Error {
   }
 }
 
+// A request abandoned because the client was torn down, not because the
+// connection broke. Expected on unmount; callers may ignore it.
+export class RequestCancelledError extends Error {
+  constructor() {
+    super('request cancelled, client disconnected');
+    this.name = 'RequestCancelledError';
+  }
+}
+
 /** Boot screen while a device is provisioned: 'default' shows the static logo,
  *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
 export type BootSequence = 'default' | 'fx';

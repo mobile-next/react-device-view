@@ -53,6 +53,9 @@ declare class ConnectionError extends Error {
     readonly isConnectionError = true;
     constructor(message: string);
 }
+declare class RequestCancelledError extends Error {
+    constructor();
+}
 /** Boot screen while a device is provisioned: 'default' shows the static logo,
  *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
 type BootSequence = 'default' | 'fx';
@@ -191,6 +194,7 @@ interface Logger {
     warn(message: string): void;
     error(message: string, error?: Error): void;
 }
+type ReconnectEvent = 'reconnecting' | 'reconnected' | 'failed';
 declare class JsonRpcClient {
     readonly url: string;
     private authToken?;
@@ -199,12 +203,14 @@ declare class JsonRpcClient {
     private wsState;
     private pendingRequests;
     private reconnectAttempts;
-    private maxReconnectAttempts;
-    private reconnectDelay;
+    private isReconnecting;
+    private isClosedByCaller;
+    private hasGivenUp;
     private messageQueue;
     private connectionListeners;
     private logger;
     private sessionToken?;
+    onReconnectEvent?: (event: ReconnectEvent) => void;
     constructor(url: string, logger?: Logger, authToken?: string | undefined);
     private exchangeTokenForSession;
     private getWebSocketUrl;
@@ -218,7 +224,7 @@ declare class JsonRpcClient {
     private handleWebSocketMessage;
     private handleWebSocketError;
     private handleWebSocketClose;
-    private attemptReconnect;
+    private reconnect;
     private failAllPendingRequests;
     private flushMessageQueue;
     private sendViaWebSocket;
@@ -411,4 +417,4 @@ interface DeviceControlsProps {
 }
 declare const DeviceControls: React.FC<DeviceControlsProps>;
 
-export { AvcStream, type BootPhase, BootScreen, type BootScreenProps, type BootSequence, BootingDeviceView, type BootingDeviceViewProps, type ButtonType, ConnectionError, DeviceClient, type DeviceClientApi, DeviceControls, type DeviceDescriptor, type DeviceInfo, type DeviceInfoResponse, DeviceInstance, DevicePlatform, type DeviceSkin, DeviceState, type DeviceStreamHandle, type DeviceStreamProps, DeviceType, DeviceView, type DeviceViewHandle, type DeviceViewProps, DeviceViewport, type GesturePoint, JsonRpcClient, MjpegStream, type NinePatchSkin, NinePatchSkinView, NoDeviceSkin, type ScreenCaptureFormat, type ScreenSize, type ScreencaptureResponse, type ScreenshotResponse, type StreamRenderMode, type WebRtcSessionInfo, WebRtcStream, type WebRtcStreamOptions, androidNinePatchSkin, createNoOpDeviceClient, getDeviceSkinForDevice, iosNinePatchSkin, mapButtonTop, nativeFrameSize, nativeScreenSlot };
+export { AvcStream, type BootPhase, BootScreen, type BootScreenProps, type BootSequence, BootingDeviceView, type BootingDeviceViewProps, type ButtonType, ConnectionError, DeviceClient, type DeviceClientApi, DeviceControls, type DeviceDescriptor, type DeviceInfo, type DeviceInfoResponse, DeviceInstance, DevicePlatform, type DeviceSkin, DeviceState, type DeviceStreamHandle, type DeviceStreamProps, DeviceType, DeviceView, type DeviceViewHandle, type DeviceViewProps, DeviceViewport, type GesturePoint, JsonRpcClient, MjpegStream, type NinePatchSkin, NinePatchSkinView, NoDeviceSkin, RequestCancelledError, type ScreenCaptureFormat, type ScreenSize, type ScreencaptureResponse, type ScreenshotResponse, type StreamRenderMode, type WebRtcSessionInfo, WebRtcStream, type WebRtcStreamOptions, androidNinePatchSkin, createNoOpDeviceClient, getDeviceSkinForDevice, iosNinePatchSkin, mapButtonTop, nativeFrameSize, nativeScreenSlot };
