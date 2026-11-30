@@ -2,14 +2,23 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BootScreen, BootPhase } from './BootScreen';
+import { BootSequence } from './types';
 import { ANDROID_BOOT_GIF, IOS_BOOT_LOGO } from './skins/bootAssets';
 
 function decodeEmbeddedAsset(dataUri: string): string {
   return atob(dataUri.split(',')[1]);
 }
 
-function bootScreenMarkup(platform: 'ios' | 'android', phase: BootPhase): string {
-  return renderToStaticMarkup(<BootScreen platform={platform} phase={phase} />);
+function bootScreenMarkup(platform: 'ios' | 'android', phase: BootPhase, sequence: BootSequence = 'default'): string {
+  return renderToStaticMarkup(<BootScreen platform={platform} phase={phase} sequence={sequence} />);
+}
+
+function showsFxCanvas(markup: string): boolean {
+  return markup.includes('data-boot-fx');
+}
+
+function showsStaticIosLogo(markup: string): boolean {
+  return markup.includes(IOS_BOOT_LOGO);
 }
 
 function progressBarTiming(markup: string): string | undefined {
@@ -42,5 +51,28 @@ describe('boot screen phases', () => {
 
     expect(markup).toContain('Starting video stream');
     expect(progressBarTiming(markup)).toBeUndefined();
+  });
+});
+
+describe('boot sequence', () => {
+  it('default shows the static ios logo', () => {
+    const markup = bootScreenMarkup('ios', 'allocating');
+
+    expect(showsStaticIosLogo(markup)).toBe(true);
+    expect(showsFxCanvas(markup)).toBe(false);
+  });
+
+  it('fx replaces the static ios logo with the effects canvas', () => {
+    const markup = bootScreenMarkup('ios', 'allocating', 'fx');
+
+    expect(showsFxCanvas(markup)).toBe(true);
+    expect(showsStaticIosLogo(markup)).toBe(false);
+  });
+
+  it('fx keeps the android boot animation', () => {
+    const markup = bootScreenMarkup('android', 'allocating', 'fx');
+
+    expect(markup).toContain(ANDROID_BOOT_GIF);
+    expect(showsFxCanvas(markup)).toBe(false);
   });
 });

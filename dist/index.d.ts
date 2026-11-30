@@ -53,6 +53,9 @@ declare class ConnectionError extends Error {
     readonly isConnectionError = true;
     constructor(message: string);
 }
+/** Boot screen while a device is provisioned: 'default' shows the static logo,
+ *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
+type BootSequence = 'default' | 'fx';
 interface DeviceViewProps {
     serverUrl: string;
     token: string;
@@ -62,6 +65,7 @@ interface DeviceViewProps {
      *  plain loading spinner. */
     platform?: 'ios' | 'android';
     showControls?: boolean;
+    bootSequence?: BootSequence;
     onError?: (error: Error) => void;
     onConnected?: () => void;
     onDisconnected?: () => void;
@@ -289,6 +293,7 @@ interface NinePatchSkinProps {
     skin: NinePatchSkin;
     screenSize: ScreenSize;
     isBooting?: boolean;
+    bootSequence?: BootSequence;
     children: React.ReactNode;
 }
 declare function nativeScreenSlot(skin: NinePatchSkin, screenSize: ScreenSize): {
@@ -330,12 +335,14 @@ type BootPhase = 'allocating' | 'connecting';
 interface BootScreenProps {
     platform: 'ios' | 'android';
     phase?: BootPhase;
+    sequence?: BootSequence;
 }
 declare const BootScreen: React.FC<BootScreenProps>;
 
 interface BootingDeviceViewProps {
     platform: 'ios' | 'android';
     showControls?: boolean;
+    bootSequence?: BootSequence;
 }
 declare const BootingDeviceView: React.FC<BootingDeviceViewProps>;
 
@@ -355,6 +362,7 @@ declare const DeviceViewport: React.FC<{
     canvasRef: Ref<HTMLCanvasElement>;
     state: DeviceState;
     isBooting?: boolean;
+    bootSequence?: BootSequence;
     platform?: 'ios' | 'android';
 }>;
 
@@ -370,6 +378,7 @@ interface DeviceStreamProps {
     streamMode?: StreamRenderMode;
     videoRef?: React.RefObject<HTMLVideoElement | null>;
     isBooting?: boolean;
+    bootSequence?: BootSequence;
     onTap: (x: number, y: number) => void;
     onGesture: (points: Array<GesturePoint>) => void;
     onKeyDown: (key: string) => void;
@@ -402,4 +411,4 @@ interface DeviceControlsProps {
 }
 declare const DeviceControls: React.FC<DeviceControlsProps>;
 
-export { AvcStream, type BootPhase, BootScreen, type BootScreenProps, BootingDeviceView, type BootingDeviceViewProps, type ButtonType, ConnectionError, DeviceClient, type DeviceClientApi, DeviceControls, type DeviceDescriptor, type DeviceInfo, type DeviceInfoResponse, DeviceInstance, DevicePlatform, type DeviceSkin, DeviceState, type DeviceStreamHandle, type DeviceStreamProps, DeviceType, DeviceView, type DeviceViewHandle, type DeviceViewProps, DeviceViewport, type GesturePoint, JsonRpcClient, MjpegStream, type NinePatchSkin, NinePatchSkinView, NoDeviceSkin, type ScreenCaptureFormat, type ScreenSize, type ScreencaptureResponse, type ScreenshotResponse, type StreamRenderMode, type WebRtcSessionInfo, WebRtcStream, type WebRtcStreamOptions, androidNinePatchSkin, createNoOpDeviceClient, getDeviceSkinForDevice, iosNinePatchSkin, mapButtonTop, nativeFrameSize, nativeScreenSlot };
+export { AvcStream, type BootPhase, BootScreen, type BootScreenProps, type BootSequence, BootingDeviceView, type BootingDeviceViewProps, type ButtonType, ConnectionError, DeviceClient, type DeviceClientApi, DeviceControls, type DeviceDescriptor, type DeviceInfo, type DeviceInfoResponse, DeviceInstance, DevicePlatform, type DeviceSkin, DeviceState, type DeviceStreamHandle, type DeviceStreamProps, DeviceType, DeviceView, type DeviceViewHandle, type DeviceViewProps, DeviceViewport, type GesturePoint, JsonRpcClient, MjpegStream, type NinePatchSkin, NinePatchSkinView, NoDeviceSkin, type ScreenCaptureFormat, type ScreenSize, type ScreencaptureResponse, type ScreenshotResponse, type StreamRenderMode, type WebRtcSessionInfo, WebRtcStream, type WebRtcStreamOptions, androidNinePatchSkin, createNoOpDeviceClient, getDeviceSkinForDevice, iosNinePatchSkin, mapButtonTop, nativeFrameSize, nativeScreenSlot };
