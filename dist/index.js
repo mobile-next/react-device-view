@@ -193,12 +193,11 @@ function createLogoFxKit(ctx, shape) {
 
 // src/fx/logoFxEffects.ts
 var GLYPHS = "\u30A2\u30A4\u30A6\u30A8\u30AA\u30AB\u30AD\u30AF\u30B1\u30B3\u30B5\u30B7\u30B9\u30BB\u30BD\u30BF\u30C1\u30C4\u30C6\u30C8\u30CA\u30CB\u30CC\u30CD\u30CE0123456789";
-var SCROLL_TEXT = "MOBILE NEXT * DEVICE INCOMING *";
 var MANDEL_X = -0.743643887037151;
 var MANDEL_Y = 0.13182590420533;
-var MANDEL_ITER = 80;
+var MANDEL_ITER = 128;
+var MANDEL_START_ZOOM = 2.5;
 var KALEIDO_SEG = Math.PI / 4;
-var LIFE_GRID = LW / 2;
 var rnd = (s) => (Math.random() - 0.5) * 2 * s;
 function createLogoEffects(kit) {
   const { ctx, cx, cy, shades, lowMask, lowPx, fx, fxG, clipped, showLow, perPixel, dist, angle, tunnelAngle, tunnelDepth } = kit;
@@ -245,7 +244,6 @@ function createLogoEffects(kit) {
       showLow(false);
     } },
     shadebobs(kit),
-    sineScroller(kit),
     { name: "kefrens bars", fps: 60, draw(t) {
       const BAR = 14, line = new Uint32Array(LW).fill(BLACK);
       for (let y = 0; y < LH; y++) {
@@ -275,7 +273,6 @@ function createLogoEffects(kit) {
         return scaleColor(isWhite ? WHITE : dy > 0 ? MAG : BLUE, Math.min(1, Math.abs(dy) / 45));
       });
     } },
-    gameOfLife(kit),
     { name: "kaleidoscope", fps: 60, draw(t) {
       perPixel((x, y, i) => {
         const a = Math.abs(((angle[i] + t * 0.5) % KALEIDO_SEG + KALEIDO_SEG) % KALEIDO_SEG - KALEIDO_SEG / 2);
@@ -305,7 +302,7 @@ function createLogoEffects(kit) {
       }
     } },
     { name: "mandelbrot zoom", fps: 30, draw(t) {
-      const scale = 3 * Math.pow(0.3, t) / LW;
+      const scale = 3 * Math.pow(0.3, t + MANDEL_START_ZOOM) / LW;
       perPixel((x, y) => {
         const cr = MANDEL_X + (x - cx) * scale, ci = MANDEL_Y + (y - cy) * scale;
         let zr = 0, zi = 0, n = 0;
@@ -351,20 +348,6 @@ function createLogoEffects(kit) {
           return PAL[v * 32 + t * 40 & 255];
         });
       } },
-      { name: "3d spin", fps: 60, draw(t, p) {
-        const a = p * Math.PI * 4;
-        const cs = Math.cos(a), sn = Math.sin(a), N = 12;
-        const face = shades[4 + Math.round(Math.abs(cs) * 11)];
-        for (let j = 0; j <= N; j++) {
-          const z = (cs >= 0 ? j : N - j) - N / 2;
-          ctx.save();
-          ctx.translate(W / 2 + sn * z * 1.6, Math.sin(t * 2) * 6 * (1 - p));
-          ctx.scale(cs, 1);
-          ctx.translate(-W / 2, 0);
-          ctx.drawImage(j === N ? face : shades[3], 0, 0);
-          ctx.restore();
-        }
-      } },
       fire(k),
       { name: "rainbow stripes", fps: 60, draw(t) {
         clipped((g) => {
@@ -375,7 +358,6 @@ function createLogoEffects(kit) {
           }
         });
       } },
-      starfield(k),
       { name: "rgb glitch", fps: 30, draw() {
         const isBig = Math.random() < 0.25, s = isBig ? 12 : 3;
         fxG.clearRect(0, 0, W, H);
@@ -441,21 +423,6 @@ function fire({ lowMask, lowPx, edges, showLow }) {
     showLow(false);
   } };
 }
-function starfield({ clipped }) {
-  const stars = Array.from({ length: 400 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
-  return { name: "starfield", fps: 60, draw(t) {
-    clipped((g) => {
-      g.fillStyle = "#000a1a";
-      g.fillRect(0, 0, W, H);
-      for (const s of stars) {
-        const z = ((s.z - t * 0.4) % 1 + 1) % 1 + 0.02;
-        const b = 1 - z, r = b * 3 + 0.5;
-        g.fillStyle = `rgba(255,255,255,${b})`;
-        g.fillRect(W / 2 + s.x / z * 60, H / 2 + s.y / z * 60, r, r);
-      }
-    });
-  } };
-}
 function matrixRain({ clipped }) {
   const cols = Array.from({ length: W / 10 }, (_, i) => ({ x: i * 10, speed: 80 + Math.random() * 160, off: Math.random() * H }));
   return { name: "matrix rain", fps: 30, draw(t) {
@@ -500,61 +467,22 @@ function shadebobs({ clipped }) {
     });
   } };
 }
-function sineScroller({ clipped, cy }) {
-  return { name: "sine scroller", fps: 60, draw(t) {
-    clipped((g) => {
-      g.fillStyle = "#05051a";
-      g.fillRect(0, 0, W, H);
-      g.font = "bold 40px monospace";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const x0 = W - t * 320;
-      [...SCROLL_TEXT].forEach((ch, i) => {
-        const x = x0 + i * 26;
-        if (x < -30 || x > W + 30) {
-          return;
-        }
-        g.fillStyle = `hsl(${(x + t * 100) % 360 | 0} 90% 65%)`;
-        g.fillText(ch, x, cy * 2 + Math.sin(x * 0.02 + t * 3) * 45);
-      });
-    });
-  } };
-}
-function gameOfLife({ lowMask, perPixel }) {
-  const G = LIFE_GRID;
-  const lifeMask = Uint8Array.from({ length: G * G }, (_, i) => lowMask[(i / G | 0) * 2 * LW + i % G * 2]);
-  const DEAD = gray(35);
-  let life = new Uint8Array(G * G);
-  const alive = (j) => life[j] ? 1 : 0;
-  const step = () => {
-    const next = new Uint8Array(G * G);
-    for (let y = 1; y < G - 1; y++) {
-      for (let x = 1; x < G - 1; x++) {
-        const i = y * G + x;
-        if (!lifeMask[i]) {
-          continue;
-        }
-        const n = alive(i - G - 1) + alive(i - G) + alive(i - G + 1) + alive(i - 1) + alive(i + 1) + alive(i + G - 1) + alive(i + G) + alive(i + G + 1);
-        next[i] = n === 3 || n === 2 && life[i] ? Math.min(255, life[i] + 1) : 0;
-      }
-    }
-    return next;
-  };
-  return { name: "game of life", fps: 15, init() {
-    life = lifeMask.map((m) => m && Math.random() < 0.35 ? 1 : 0);
-  }, draw(t) {
-    life = step();
-    perPixel((x, y) => {
-      const age = life[(y >> 1) * G + (x >> 1)];
-      return age ? PAL[age * 12 + t * 30 & 255] : DEAD;
-    });
-  } };
-}
 
 // src/fx/startLogoFx.ts
 var EFFECT_MS = 3800;
 var PAUSE_MS = 1500;
 var FADE_MS = 300;
+function shuffled(n, notFirst = -1) {
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (n > 1 && order[0] === notFirst) {
+    [order[0], order[n - 1]] = [order[n - 1], order[0]];
+  }
+  return order;
+}
 function startLogoFx(canvas, shape) {
   canvas.width = W;
   canvas.height = H;
@@ -571,18 +499,23 @@ function startLogoFx(canvas, shape) {
     };
   }
   const effects = createLogoEffects(kit);
-  let index = 0, start = performance.now(), lastDraw = 0, raf = 0;
-  effects[0].init?.();
+  let order = shuffled(effects.length), slot = 0, start = performance.now(), lastDraw = 0, raf = 0;
+  const current = () => effects[order[slot]];
+  current().init?.();
   const frame = (now) => {
     raf = requestAnimationFrame(frame);
     const elapsed = now - start;
     if (elapsed > EFFECT_MS + PAUSE_MS) {
-      index = (index + 1) % effects.length;
+      slot++;
+      if (slot === order.length) {
+        order = shuffled(effects.length, order[slot - 1]);
+        slot = 0;
+      }
       start = now;
-      effects[index].init?.();
+      current().init?.();
       return;
     }
-    const effect = effects[index];
+    const effect = current();
     if (now - lastDraw < 1e3 / effect.fps - 2) {
       return;
     }
