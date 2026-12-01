@@ -1,5 +1,5 @@
 import React, { Ref, useRef, useState } from 'react';
-import { ScreenSize, GesturePoint, StreamRenderMode } from './types';
+import { ScreenSize, GesturePoint, StreamRenderMode, BootSequence } from './types';
 import { BootScreen } from './BootScreen';
 import { toScreenCoords } from './screenCoords';
 
@@ -56,6 +56,7 @@ export const DeviceViewport: React.FC<{
   canvasRef: Ref<HTMLCanvasElement>;
   state: DeviceState;
   isBooting?: boolean; // fake boot screen until the first stream frame lands
+  bootSequence?: BootSequence;
   platform?: 'ios' | 'android';
 }> = ({
   screenSize,
@@ -67,6 +68,7 @@ export const DeviceViewport: React.FC<{
   canvasRef,
   state,
   isBooting,
+  bootSequence,
   platform,
 }) => {
   const [clicks, setClicks] = useState<ClickAnimation[]>([]);
@@ -170,7 +172,7 @@ export const DeviceViewport: React.FC<{
           stream can decode underneath and the reveal is seamless on first frame. */}
       {isBooting && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}>
-          <BootScreen platform={platform ?? 'ios'} phase="connecting" />
+          <BootScreen platform={platform ?? 'ios'} phase="connecting" sequence={bootSequence} />
         </div>
       )}
 

@@ -73,6 +73,10 @@ export class RequestCancelledError extends Error {
   }
 }
 
+/** Boot screen while a device is provisioned: 'default' shows the static logo,
+ *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
+export type BootSequence = 'default' | 'fx';
+
 export interface DeviceViewProps {
   serverUrl: string;
   token: string;
@@ -82,6 +86,7 @@ export interface DeviceViewProps {
    *  plain loading spinner. */
   platform?: 'ios' | 'android';
   showControls?: boolean;
+  bootSequence?: BootSequence;
   onError?: (error: Error) => void;
   onConnected?: () => void;
   onDisconnected?: () => void;

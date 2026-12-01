@@ -49,6 +49,7 @@ export const DeviceView = forwardRef<DeviceViewHandle, DeviceViewProps>(({
   deviceId,
   platform,
   showControls = true,
+  bootSequence = 'default',
   onError,
   onConnected,
   onFirstFrame,
@@ -411,7 +412,7 @@ export const DeviceView = forwardRef<DeviceViewHandle, DeviceViewProps>(({
     // booting device (skin + greyed controls) instead of flashing a spinner between
     // the caller's own placeholder and the live view.
     if (platform) {
-      return <BootingDeviceView platform={platform} showControls={showControls} />;
+      return <BootingDeviceView platform={platform} showControls={showControls} bootSequence={bootSequence} />;
     }
     return <Spinner message="Loading device..." />;
   }
@@ -421,6 +422,7 @@ export const DeviceView = forwardRef<DeviceViewHandle, DeviceViewProps>(({
       ref={deviceStreamRef}
       state={deviceState}
       isBooting={isBooting}
+      bootSequence={bootSequence}
       connectProgressMessage={connectProgressMessage || undefined}
       selectedDevice={selectedDevice}
       screenSize={screenSizeRef.current}

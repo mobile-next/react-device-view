@@ -1,5 +1,8 @@
 import React from 'react';
 import { ANDROID_BOOT_GIF, IOS_BOOT_LOGO } from './skins/bootAssets';
+import { BootSequence } from './types';
+import { LogoFx } from './fx/LogoFx';
+import { LOGO_WIDTH_FRACTION } from './fx/logoFxKit';
 
 // allocating: the device is still being provisioned, no stream exists yet.
 // connecting: the device landed and the video stream is starting.
@@ -12,6 +15,9 @@ const PROGRESS_REVEAL_SECONDS = 0.3;
 // How long the fake progress bar takes to fill once it appears. With the delay,
 // android totals ~34s and ios ~144s, matching typical provisioning times.
 const PROGRESS_FILL_SECONDS = { android: 30, ios: 140 };
+
+// Static ios logo width, as a fraction of the screen width.
+const IOS_LOGO_WIDTH = 0.22;
 
 const CONNECTING_MESSAGE = 'Starting video stream';
 
@@ -29,11 +35,12 @@ const KEYFRAMES = `
 export interface BootScreenProps {
   platform: 'ios' | 'android';
   phase?: BootPhase;
+  sequence?: BootSequence;
 }
 
 // A fake boot screen: the android boot gif or the Apple logo. While allocating,
 // a progress bar appears after a delay; while connecting, a message replaces it.
-export const BootScreen: React.FC<BootScreenProps> = ({ platform, phase = 'allocating' }) => {
+export const BootScreen: React.FC<BootScreenProps> = ({ platform, phase = 'allocating', sequence = 'default' }) => {
   const colors = COLORS[platform];
 
   return (
@@ -51,8 +58,11 @@ export const BootScreen: React.FC<BootScreenProps> = ({ platform, phase = 'alloc
     >
       {platform === 'android' ? (
         <img src={ANDROID_BOOT_GIF} alt="" style={{ width: '70%' }} />
+      ) : sequence === 'fx' ? (
+        // the fx canvas has margin around the logo; size it so the logo matches the static one
+        <LogoFx style={{ width: `${IOS_LOGO_WIDTH / LOGO_WIDTH_FRACTION * 100}%` }} />
       ) : (
-        <img src={IOS_BOOT_LOGO} alt="" style={{ width: '22%' }} />
+        <img src={IOS_BOOT_LOGO} alt="" style={{ width: `${IOS_LOGO_WIDTH * 100}%` }} />
       )}
 
       {phase === 'connecting' ? (

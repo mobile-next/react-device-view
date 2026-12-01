@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScreenSize } from './types';
+import { BootSequence, ScreenSize } from './types';
 import { BootScreen } from './BootScreen';
 
 // A device frame that stretches to any screen aspect ratio. The bezel image is
@@ -22,6 +22,7 @@ export interface NinePatchSkinProps {
   skin: NinePatchSkin;
   screenSize: ScreenSize; // device pixels; only the aspect ratio is used
   isBooting?: boolean; // show a fake boot screen instead of the children
+  bootSequence?: BootSequence;
   children: React.ReactNode;
 }
 
@@ -57,7 +58,7 @@ export function mapButtonTop(skin: NinePatchSkin, frameHeight: number, button: {
   return Math.min(Math.max(center - button.height / 2, slice), frameHeight - slice - button.height);
 }
 
-export const NinePatchSkinView: React.FC<NinePatchSkinProps> = ({ skin, screenSize, isBooting, children }) => {
+export const NinePatchSkinView: React.FC<NinePatchSkinProps> = ({ skin, screenSize, isBooting, bootSequence, children }) => {
   const frame = nativeFrameSize(skin, screenSize);
   const { bezel, slice } = skin;
   // Largest frame that fits the parent while keeping the native aspect; --s is
@@ -89,7 +90,7 @@ export const NinePatchSkinView: React.FC<NinePatchSkinProps> = ({ skin, screenSi
             zIndex: 1,
           }}
         >
-          {isBooting ? <BootScreen platform={skin.platform} /> : children}
+          {isBooting ? <BootScreen platform={skin.platform} sequence={bootSequence} /> : children}
         </div>
         {/* The 9-patch bezel, on top so it covers any stream overhang. */}
         <div

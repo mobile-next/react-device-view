@@ -18,6 +18,7 @@ export type {
   DeviceInfoResponse,
   GesturePoint,
   StreamRenderMode,
+  BootSequence,
   ButtonType,
   ScreenCaptureFormat,
   ScreencaptureResponse,

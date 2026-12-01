@@ -3,10 +3,12 @@ import { NinePatchSkinView } from './NinePatchSkin';
 import { iosNinePatchSkin } from './skins/iosNinePatch';
 import { androidNinePatchSkin } from './skins/androidNinePatch';
 import { DeviceControls } from './DeviceControls';
+import { BootSequence } from './types';
 
 export interface BootingDeviceViewProps {
   platform: 'ios' | 'android';
   showControls?: boolean;
+  bootSequence?: BootSequence;
 }
 
 // Only the aspect ratio matters here; a typical 19.5:9 phone.
@@ -18,7 +20,7 @@ const noop = () => {};
 // device info still loading): the platform's 9-patch skin playing the fake boot
 // animation, with the controls sidebar greyed out. Mirrors DeviceInstance's
 // layout exactly so nothing shifts when the live view takes over.
-export const BootingDeviceView: React.FC<BootingDeviceViewProps> = ({ platform, showControls = true }) => (
+export const BootingDeviceView: React.FC<BootingDeviceViewProps> = ({ platform, showControls = true, bootSequence }) => (
   <div
     style={{
       position: 'relative',
@@ -37,6 +39,7 @@ export const BootingDeviceView: React.FC<BootingDeviceViewProps> = ({ platform, 
         skin={platform === 'android' ? androidNinePatchSkin : iosNinePatchSkin}
         screenSize={PLACEHOLDER_SCREEN_SIZE}
         isBooting
+        bootSequence={bootSequence}
       >
         <div style={{ width: '100%', height: '100%', background: '#000' }} />
       </NinePatchSkinView>

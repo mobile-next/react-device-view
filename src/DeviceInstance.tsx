@@ -1,5 +1,5 @@
 import React, { useRef, forwardRef, useImperativeHandle } from 'react';
-import { DeviceDescriptor, DevicePlatform, ScreenSize, GesturePoint, StreamRenderMode } from './types';
+import { DeviceDescriptor, DevicePlatform, ScreenSize, GesturePoint, StreamRenderMode, BootSequence } from './types';
 import { DeviceSkin } from './DeviceSkins';
 import { DeviceSkinComponent } from './DeviceSkin';
 import { DeviceControls } from './DeviceControls';
@@ -18,6 +18,7 @@ export interface DeviceStreamProps {
   streamMode?: StreamRenderMode;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
   isBooting?: boolean; // show a fake boot screen over the stream until frames arrive
+  bootSequence?: BootSequence;
   onTap: (x: number, y: number) => void;
   onGesture: (points: Array<GesturePoint>) => void;
   onKeyDown: (key: string) => void;
@@ -57,6 +58,7 @@ export const DeviceInstance = forwardRef<DeviceStreamHandle, DeviceStreamProps>(
   streamMode = 'canvas',
   videoRef,
   isBooting,
+  bootSequence,
 }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -104,6 +106,7 @@ export const DeviceInstance = forwardRef<DeviceStreamHandle, DeviceStreamProps>(
                   videoRef={videoRef}
                   state={state}
                   isBooting={isBooting}
+                  bootSequence={bootSequence}
                   platform={selectedDevice.platform === DevicePlatform.ANDROID ? 'android' : 'ios'}
                 />
               </DeviceSkinComponent>
