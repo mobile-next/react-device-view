@@ -74,7 +74,7 @@ export class RequestCancelledError extends Error {
 }
 
 /** Boot screen while a device is provisioned: 'default' shows the static logo,
- *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
+ *  'fx' plays demoscene effects on the platform logo (Apple / Android head). */
 export type BootSequence = 'default' | 'fx';
 
 export interface DeviceViewProps {

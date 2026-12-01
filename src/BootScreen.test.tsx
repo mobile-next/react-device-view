@@ -69,10 +69,15 @@ describe('boot sequence', () => {
     expect(showsStaticIosLogo(markup)).toBe(false);
   });
 
-  it('fx keeps the android boot animation', () => {
+  it('fx replaces the android boot animation with the effects canvas, on black', () => {
     const markup = bootScreenMarkup('android', 'allocating', 'fx');
 
-    expect(markup).toContain(ANDROID_BOOT_GIF);
-    expect(showsFxCanvas(markup)).toBe(false);
+    expect(showsFxCanvas(markup)).toBe(true);
+    expect(markup).not.toContain(ANDROID_BOOT_GIF);
+    expect(markup).toContain('background:#000');
+  });
+
+  it('default keeps the android boot animation', () => {
+    expect(bootScreenMarkup('android', 'allocating')).toContain(ANDROID_BOOT_GIF);
   });
 });

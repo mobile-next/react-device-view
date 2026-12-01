@@ -57,7 +57,7 @@ declare class RequestCancelledError extends Error {
     constructor();
 }
 /** Boot screen while a device is provisioned: 'default' shows the static logo,
- *  'fx' plays demoscene effects on the iOS logo (android keeps its boot animation). */
+ *  'fx' plays demoscene effects on the platform logo (Apple / Android head). */
 type BootSequence = 'default' | 'fx';
 interface DeviceViewProps {
     serverUrl: string;

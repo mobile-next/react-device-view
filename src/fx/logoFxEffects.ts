@@ -1,5 +1,5 @@
 import {
-  W, H, LW, LH, CX, CY, SIX, OY, LOGO_H, LOGO_SCALE,
+  W, H, LW, LH, SIX,
   PAL, FIRE_PAL, BLACK, rgb, gray, clamp8, scaleColor, makeCanvas, context2d, LogoFxKit,
 } from './logoFxKit';
 
@@ -10,19 +10,17 @@ export interface LogoEffect {
   draw: (seconds: number, progress: number) => void; // progress runs 0..1 over the effect
 }
 
-interface Star { x: number; y: number; z: number }
 interface RainColumn { x: number; speed: number; off: number }
 
 const GLYPHS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789';
-const SCROLL_TEXT = 'MOBILE NEXT * DEVICE INCOMING *';
-const MANDEL_X = -0.743643887037151, MANDEL_Y = 0.131825904205330, MANDEL_ITER = 80;
+const MANDEL_X = -0.743643887037151, MANDEL_Y = 0.131825904205330, MANDEL_ITER = 128;
+const MANDEL_START_ZOOM = 2.5; // start already deep in, not at the whole set
 const KALEIDO_SEG = Math.PI / 4;
-const LIFE_GRID = LW / 2; // one game-of-life cell = 2x2 low-res pixels
 
 const rnd = (s: number): number => (Math.random() - 0.5) * 2 * s;
 
 export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
-  const { ctx, shades, lowMask, lowPx, fx, fxG, clipped, showLow, perPixel, dist, angle, tunnelAngle, tunnelDepth } = kit;
+  const { ctx, cx, cy, shades, lowMask, lowPx, fx, fxG, clipped, showLow, perPixel, dist, angle, tunnelAngle, tunnelDepth } = kit;
   return [
     ...classicEffects(kit),
     { name: 'tunnel', fps: 60, draw(t) {
@@ -38,8 +36,8 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
     matrixRain(kit),
     { name: 'metaballs', fps: 30, draw(t) {
       const balls = [0, 1, 2, 3, 4].map((k) => ({
-        x: CX + Math.sin(t * (1 + k * 0.3) + k) * 55,
-        y: CY + Math.cos(t * (1.2 + k * 0.2) + k * 2) * 65,
+        x: cx + Math.sin(t * (1 + k * 0.3) + k) * 55,
+        y: cy + Math.cos(t * (1.2 + k * 0.2) + k * 2) * 65,
       }));
       perPixel((x, y) => {
         const f = balls.reduce((sum, b) => sum + 300 / ((x - b.x) ** 2 + (y - b.y) ** 2 + 1), 0);
@@ -47,8 +45,8 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       });
     } },
     { name: 'moire', fps: 60, draw(t) {
-      const ax = CX + Math.sin(t) * 50, ay = CY + Math.cos(t * 0.7) * 60;
-      const bx = CX - Math.sin(t * 1.3) * 50, by = CY - Math.cos(t * 0.9) * 60;
+      const ax = cx + Math.sin(t) * 50, ay = cy + Math.cos(t * 0.7) * 60;
+      const bx = cx - Math.sin(t * 1.3) * 50, by = cy - Math.cos(t * 0.9) * 60;
       const ON = gray(220), OFF = gray(25);
       perPixel((x, y) => {
         const d1 = Math.hypot(x - ax, y - ay) | 0, d2 = Math.hypot(x - bx, y - by) | 0;
@@ -66,11 +64,10 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       showLow(false);
     } },
     shadebobs(kit),
-    sineScroller(kit),
     { name: 'kefrens bars', fps: 60, draw(t) {
       const BAR = 14, line = new Uint32Array(LW).fill(BLACK);
       for (let y = 0; y < LH; y++) {
-        const bx = (CX - BAR / 2 + Math.sin(y * 0.045 + t * 2.2) * Math.cos(y * 0.013 - t) * 70) | 0;
+        const bx = (cx - BAR / 2 + Math.sin(y * 0.045 + t * 2.2) * Math.cos(y * 0.013 - t) * 70) | 0;
         const base = PAL[(y * 2 + t * 60) & 255];
         for (let k = 0; k < BAR; k++) {
           if (bx + k >= 0 && bx + k < LW) {
@@ -84,19 +81,18 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       showLow(true);
     } },
     { name: 'chessboard', fps: 60, draw(t) {
-      const WHITE = gray(230), MAG = rgb(200, 30, 120), BLUE = rgb(40, 120, 220), hy = CY - 15;
+      const WHITE = gray(230), MAG = rgb(200, 30, 120), BLUE = rgb(40, 120, 220), hy = cy - 15;
       perPixel((x, y) => {
         const dy = y - hy;
         if (Math.abs(dy) < 1) {
           return BLACK;
         }
         const z = 100 / Math.abs(dy);
-        const wx = (x - CX) * z * 0.03 + Math.sin(t * 1.5) * 2, wz = z + t * 4;
+        const wx = (x - cx) * z * 0.03 + Math.sin(t * 1.5) * 2, wz = z + t * 4;
         const isWhite = (Math.floor(wx) + Math.floor(wz)) & 1;
         return scaleColor(isWhite ? WHITE : (dy > 0 ? MAG : BLUE), Math.min(1, Math.abs(dy) / 45));
       });
     } },
-    gameOfLife(kit),
     { name: 'kaleidoscope', fps: 60, draw(t) {
       perPixel((x, y, i) => {
         const a = Math.abs((((angle[i] + t * 0.5) % KALEIDO_SEG) + KALEIDO_SEG) % KALEIDO_SEG - KALEIDO_SEG / 2);
@@ -106,7 +102,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       });
     } },
     { name: 'magnifying lens', fps: 60, draw(t) {
-      const lx = CX + Math.sin(t * 1.3) * 45, ly = CY + Math.cos(t * 0.9) * 55, R2 = 34 * 34;
+      const lx = cx + Math.sin(t * 1.3) * 45, ly = cy + Math.cos(t * 0.9) * 55, R2 = 34 * 34;
       const LIGHT = gray(150), DARK = gray(120), DEEP = gray(60);
       perPixel((x, y) => {
         const dx = x - lx, dy = y - ly, d2 = dx * dx + dy * dy;
@@ -126,9 +122,9 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       }
     } },
     { name: 'mandelbrot zoom', fps: 30, draw(t) {
-      const scale = 3 * Math.pow(0.3, t) / LW;
+      const scale = 3 * Math.pow(0.3, t + MANDEL_START_ZOOM) / LW;
       perPixel((x, y) => {
-        const cr = MANDEL_X + (x - CX) * scale, ci = MANDEL_Y + (y - CY) * scale;
+        const cr = MANDEL_X + (x - cx) * scale, ci = MANDEL_Y + (y - cy) * scale;
         let zr = 0, zi = 0, n = 0;
         while (n < MANDEL_ITER && zr * zr + zi * zi < 4) {
           [zr, zi] = [zr * zr - zi * zi + cr, 2 * zr * zi + ci];
@@ -165,7 +161,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
     } },
   ];
 
-  // effects 1-8: plasma .. copper bars
+  // the classic oldskool set
   function classicEffects(k: LogoFxKit): LogoEffect[] {
     return [
       { name: 'plasma', fps: 60, draw(t) {
@@ -173,20 +169,6 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
           const v = Math.sin(x * 0.06 + t) + Math.sin(y * 0.05 - t * 1.3) + Math.sin((x + y) * 0.035 + t * 0.7) + Math.sin(dist[i] * 0.08 - t * 2);
           return PAL[(v * 32 + t * 40) & 255];
         });
-      } },
-      { name: '3d spin', fps: 60, draw(t, p) {
-        const a = p * Math.PI * 4; // two full turns, lands facing front
-        const cs = Math.cos(a), sn = Math.sin(a), N = 12;
-        const face = shades[4 + Math.round(Math.abs(cs) * 11)];
-        for (let j = 0; j <= N; j++) {
-          const z = (cs >= 0 ? j : N - j) - N / 2; // far layers first
-          ctx.save();
-          ctx.translate(W / 2 + sn * z * 1.6, Math.sin(t * 2) * 6 * (1 - p));
-          ctx.scale(cs, 1);
-          ctx.translate(-W / 2, 0);
-          ctx.drawImage(j === N ? face : shades[3], 0, 0);
-          ctx.restore();
-        }
       } },
       fire(k),
       { name: 'rainbow stripes', fps: 60, draw(t) {
@@ -198,7 +180,6 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
           }
         });
       } },
-      starfield(k),
       { name: 'rgb glitch', fps: 30, draw() {
         const isBig = Math.random() < 0.25, s = isBig ? 12 : 3;
         fxG.clearRect(0, 0, W, H);
@@ -221,7 +202,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
         const a = t * 0.8, z = 1.5 + Math.sin(t * 1.3);
         const ca = Math.cos(a) * z, sa = Math.sin(a) * z;
         perPixel((x, y) => {
-          const dx = x - CX, dy = y - CY;
+          const dx = x - cx, dy = y - cy;
           const u = (dx * ca - dy * sa + t * 40) | 0, v = (dx * sa + dy * ca) | 0;
           return PAL[(u ^ v) & 255];
         });
@@ -261,22 +242,6 @@ function fire({ lowMask, lowPx, edges, showLow }: LogoFxKit): LogoEffect {
       lowPx[i] = lowMask[i] && heat[i] < 60 ? DARK : FIRE_PAL[heat[i]];
     }
     showLow(false);
-  } };
-}
-
-function starfield({ clipped }: LogoFxKit): LogoEffect {
-  const stars: Star[] = Array.from({ length: 400 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
-  return { name: 'starfield', fps: 60, draw(t) {
-    clipped((g) => {
-      g.fillStyle = '#000a1a';
-      g.fillRect(0, 0, W, H);
-      for (const s of stars) {
-        const z = ((s.z - t * 0.4) % 1 + 1) % 1 + 0.02;
-        const b = 1 - z, r = b * 3 + 0.5;
-        g.fillStyle = `rgba(255,255,255,${b})`;
-        g.fillRect(W / 2 + s.x / z * 60, H / 2 + s.y / z * 60, r, r);
-      }
-    });
   } };
 }
 
@@ -320,56 +285,6 @@ function shadebobs({ clipped }: LogoFxKit): LogoEffect {
       g.fillStyle = '#111';
       g.fillRect(0, 0, W, H);
       g.drawImage(bobs, 0, 0);
-    });
-  } };
-}
-
-function sineScroller({ clipped }: LogoFxKit): LogoEffect {
-  return { name: 'sine scroller', fps: 60, draw(t) {
-    clipped((g) => {
-      g.fillStyle = '#05051a';
-      g.fillRect(0, 0, W, H);
-      g.font = 'bold 40px monospace';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const x0 = W - t * 320;
-      [...SCROLL_TEXT].forEach((ch, i) => {
-        const x = x0 + i * 26;
-        if (x < -30 || x > W + 30) {
-          return;
-        }
-        g.fillStyle = `hsl(${(x + t * 100) % 360 | 0} 90% 65%)`;
-        g.fillText(ch, x, OY + LOGO_H * LOGO_SCALE * 0.58 + Math.sin(x * 0.02 + t * 3) * 45);
-      });
-    });
-  } };
-}
-
-function gameOfLife({ lowMask, perPixel }: LogoFxKit): LogoEffect {
-  const G = LIFE_GRID;
-  const lifeMask = Uint8Array.from({ length: G * G }, (_, i) => lowMask[(i / G | 0) * 2 * LW + (i % G) * 2]);
-  const DEAD = gray(35);
-  let life: Uint8Array = new Uint8Array(G * G); // cell age, 0 = dead
-  const alive = (j: number): number => (life[j] ? 1 : 0);
-  const step = (): Uint8Array => {
-    const next = new Uint8Array(G * G);
-    for (let y = 1; y < G - 1; y++) {
-      for (let x = 1; x < G - 1; x++) {
-        const i = y * G + x;
-        if (!lifeMask[i]) {
-          continue;
-        }
-        const n = alive(i - G - 1) + alive(i - G) + alive(i - G + 1) + alive(i - 1) + alive(i + 1) + alive(i + G - 1) + alive(i + G) + alive(i + G + 1);
-        next[i] = n === 3 || (n === 2 && life[i]) ? Math.min(255, life[i] + 1) : 0;
-      }
-    }
-    return next;
-  };
-  return { name: 'game of life', fps: 15, init() { life = lifeMask.map((m) => (m && Math.random() < 0.35 ? 1 : 0)); }, draw(t) {
-    life = step();
-    perPixel((x, y) => {
-      const age = life[(y >> 1) * G + (x >> 1)];
-      return age ? PAL[(age * 12 + t * 30) & 255] : DEAD;
     });
   } };
 }
