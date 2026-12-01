@@ -1,5 +1,5 @@
 import {
-  W, H, LW, LH, CX, CY, SIX, OY, LOGO_H, LOGO_SCALE,
+  W, H, LW, LH, SIX,
   PAL, FIRE_PAL, BLACK, rgb, gray, clamp8, scaleColor, makeCanvas, context2d, LogoFxKit,
 } from './logoFxKit';
 
@@ -22,7 +22,7 @@ const LIFE_GRID = LW / 2; // one game-of-life cell = 2x2 low-res pixels
 const rnd = (s: number): number => (Math.random() - 0.5) * 2 * s;
 
 export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
-  const { ctx, shades, lowMask, lowPx, fx, fxG, clipped, showLow, perPixel, dist, angle, tunnelAngle, tunnelDepth } = kit;
+  const { ctx, cx, cy, shades, lowMask, lowPx, fx, fxG, clipped, showLow, perPixel, dist, angle, tunnelAngle, tunnelDepth } = kit;
   return [
     ...classicEffects(kit),
     { name: 'tunnel', fps: 60, draw(t) {
@@ -38,8 +38,8 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
     matrixRain(kit),
     { name: 'metaballs', fps: 30, draw(t) {
       const balls = [0, 1, 2, 3, 4].map((k) => ({
-        x: CX + Math.sin(t * (1 + k * 0.3) + k) * 55,
-        y: CY + Math.cos(t * (1.2 + k * 0.2) + k * 2) * 65,
+        x: cx + Math.sin(t * (1 + k * 0.3) + k) * 55,
+        y: cy + Math.cos(t * (1.2 + k * 0.2) + k * 2) * 65,
       }));
       perPixel((x, y) => {
         const f = balls.reduce((sum, b) => sum + 300 / ((x - b.x) ** 2 + (y - b.y) ** 2 + 1), 0);
@@ -47,8 +47,8 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       });
     } },
     { name: 'moire', fps: 60, draw(t) {
-      const ax = CX + Math.sin(t) * 50, ay = CY + Math.cos(t * 0.7) * 60;
-      const bx = CX - Math.sin(t * 1.3) * 50, by = CY - Math.cos(t * 0.9) * 60;
+      const ax = cx + Math.sin(t) * 50, ay = cy + Math.cos(t * 0.7) * 60;
+      const bx = cx - Math.sin(t * 1.3) * 50, by = cy - Math.cos(t * 0.9) * 60;
       const ON = gray(220), OFF = gray(25);
       perPixel((x, y) => {
         const d1 = Math.hypot(x - ax, y - ay) | 0, d2 = Math.hypot(x - bx, y - by) | 0;
@@ -70,7 +70,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
     { name: 'kefrens bars', fps: 60, draw(t) {
       const BAR = 14, line = new Uint32Array(LW).fill(BLACK);
       for (let y = 0; y < LH; y++) {
-        const bx = (CX - BAR / 2 + Math.sin(y * 0.045 + t * 2.2) * Math.cos(y * 0.013 - t) * 70) | 0;
+        const bx = (cx - BAR / 2 + Math.sin(y * 0.045 + t * 2.2) * Math.cos(y * 0.013 - t) * 70) | 0;
         const base = PAL[(y * 2 + t * 60) & 255];
         for (let k = 0; k < BAR; k++) {
           if (bx + k >= 0 && bx + k < LW) {
@@ -84,14 +84,14 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       showLow(true);
     } },
     { name: 'chessboard', fps: 60, draw(t) {
-      const WHITE = gray(230), MAG = rgb(200, 30, 120), BLUE = rgb(40, 120, 220), hy = CY - 15;
+      const WHITE = gray(230), MAG = rgb(200, 30, 120), BLUE = rgb(40, 120, 220), hy = cy - 15;
       perPixel((x, y) => {
         const dy = y - hy;
         if (Math.abs(dy) < 1) {
           return BLACK;
         }
         const z = 100 / Math.abs(dy);
-        const wx = (x - CX) * z * 0.03 + Math.sin(t * 1.5) * 2, wz = z + t * 4;
+        const wx = (x - cx) * z * 0.03 + Math.sin(t * 1.5) * 2, wz = z + t * 4;
         const isWhite = (Math.floor(wx) + Math.floor(wz)) & 1;
         return scaleColor(isWhite ? WHITE : (dy > 0 ? MAG : BLUE), Math.min(1, Math.abs(dy) / 45));
       });
@@ -106,7 +106,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
       });
     } },
     { name: 'magnifying lens', fps: 60, draw(t) {
-      const lx = CX + Math.sin(t * 1.3) * 45, ly = CY + Math.cos(t * 0.9) * 55, R2 = 34 * 34;
+      const lx = cx + Math.sin(t * 1.3) * 45, ly = cy + Math.cos(t * 0.9) * 55, R2 = 34 * 34;
       const LIGHT = gray(150), DARK = gray(120), DEEP = gray(60);
       perPixel((x, y) => {
         const dx = x - lx, dy = y - ly, d2 = dx * dx + dy * dy;
@@ -128,7 +128,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
     { name: 'mandelbrot zoom', fps: 30, draw(t) {
       const scale = 3 * Math.pow(0.3, t) / LW;
       perPixel((x, y) => {
-        const cr = MANDEL_X + (x - CX) * scale, ci = MANDEL_Y + (y - CY) * scale;
+        const cr = MANDEL_X + (x - cx) * scale, ci = MANDEL_Y + (y - cy) * scale;
         let zr = 0, zi = 0, n = 0;
         while (n < MANDEL_ITER && zr * zr + zi * zi < 4) {
           [zr, zi] = [zr * zr - zi * zi + cr, 2 * zr * zi + ci];
@@ -221,7 +221,7 @@ export function createLogoEffects(kit: LogoFxKit): LogoEffect[] {
         const a = t * 0.8, z = 1.5 + Math.sin(t * 1.3);
         const ca = Math.cos(a) * z, sa = Math.sin(a) * z;
         perPixel((x, y) => {
-          const dx = x - CX, dy = y - CY;
+          const dx = x - cx, dy = y - cy;
           const u = (dx * ca - dy * sa + t * 40) | 0, v = (dx * sa + dy * ca) | 0;
           return PAL[(u ^ v) & 255];
         });
@@ -324,7 +324,7 @@ function shadebobs({ clipped }: LogoFxKit): LogoEffect {
   } };
 }
 
-function sineScroller({ clipped }: LogoFxKit): LogoEffect {
+function sineScroller({ clipped, cy }: LogoFxKit): LogoEffect {
   return { name: 'sine scroller', fps: 60, draw(t) {
     clipped((g) => {
       g.fillStyle = '#05051a';
@@ -339,7 +339,7 @@ function sineScroller({ clipped }: LogoFxKit): LogoEffect {
           return;
         }
         g.fillStyle = `hsl(${(x + t * 100) % 360 | 0} 90% 65%)`;
-        g.fillText(ch, x, OY + LOGO_H * LOGO_SCALE * 0.58 + Math.sin(x * 0.02 + t * 3) * 45);
+        g.fillText(ch, x, cy * 2 + Math.sin(x * 0.02 + t * 3) * 45);
       });
     });
   } };

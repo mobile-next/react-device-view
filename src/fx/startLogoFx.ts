@@ -1,15 +1,15 @@
-import { W, H, context2d, createLogoFxKit } from './logoFxKit';
+import { W, H, context2d, createLogoFxKit, LogoShape } from './logoFxKit';
 import { createLogoEffects } from './logoFxEffects';
 
 // Each effect runs, cross-fades back to the plain logo, holds it, then the next starts.
 const EFFECT_MS = 3800, PAUSE_MS = 1500, FADE_MS = 300;
 
 // Runs the demoscene loop on a 400x400 canvas. Returns a stop function.
-export function startLogoFx(canvas: HTMLCanvasElement): () => void {
+export function startLogoFx(canvas: HTMLCanvasElement, shape: LogoShape): () => void {
   canvas.width = W;
   canvas.height = H;
   const ctx = context2d(canvas);
-  const kit = createLogoFxKit(ctx);
+  const kit = createLogoFxKit(ctx, shape);
   const drawPlainLogo = (): void => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
