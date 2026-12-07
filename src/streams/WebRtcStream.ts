@@ -4,6 +4,26 @@ export interface WebRtcSessionInfo {
 	iceServers?: Array<{ urls: string[] | string }>;
 }
 
+type CodecPreferenceTarget = Pick<RTCRtpTransceiver, 'setCodecPreferences'>;
+
+/**
+ * Asks the browser to negotiate H264 only. This is a preference, not a requirement:
+ * some browsers (seen on Chrome 139 for Android) reject receive codecs they cannot
+ * also send, so a refusal falls back to default negotiation instead of failing the stream.
+ */
+export function preferH264(transceiver: CodecPreferenceTarget, codecs: RTCRtpCodec[]): void {
+	const h264 = codecs.filter((codec) => codec.mimeType === 'video/H264');
+	if (h264.length === 0) {
+		return;
+	}
+
+	try {
+		transceiver.setCodecPreferences(h264);
+	} catch (error) {
+		console.warn('device-view: browser rejected H264 codec preferences, using default negotiation:', error);
+	}
+}
+
 // The webrtc-server returns one of these once a session's publisher has left and
 // the session is torn down. This is terminal — unlike "not connected yet, no track
 // available" (transient, which we retry). Retrying a closed session cannot recover it.
@@ -234,14 +254,13 @@ export class WebRtcStream {
 	}
 
 	private setupH264Transceiver(): void {
-		if (!this.pc) return;
+		if (!this.pc) {
+			return;
+		}
 
 		const transceiver = this.pc.addTransceiver('video', { direction: 'recvonly' });
 		const codecs = RTCRtpReceiver.getCapabilities('video')?.codecs || [];
-		const h264 = codecs.filter((codec) => codec.mimeType === 'video/H264');
-		if (h264.length > 0) {
-			transceiver.setCodecPreferences(h264);
-		}
+		preferH264(transceiver, codecs);
 	}
 
 	private async createAndSetOffer(): Promise<void> {

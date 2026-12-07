@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSessionClosedError } from './WebRtcStream';
+import { isSessionClosedError, preferH264 } from './WebRtcStream';
 
 describe('isSessionClosedError', () => {
   it('is terminal once the server reports the session already closed', () => {
@@ -19,5 +19,32 @@ describe('isSessionClosedError', () => {
 
   it('is NOT terminal for arbitrary/unknown errors', () => {
     expect(isSessionClosedError('network timeout')).toBe(false);
+  });
+});
+
+const h264: RTCRtpCodec = { mimeType: 'video/H264', clockRate: 90000 };
+const vp8: RTCRtpCodec = { mimeType: 'video/VP8', clockRate: 90000 };
+
+function transceiverThatAccepts(preferred: RTCRtpCodec[]) {
+  return { setCodecPreferences: (codecs: RTCRtpCodec[]) => { preferred.push(...codecs); } };
+}
+
+function transceiverThatRejectsPreferences() {
+  return {
+    setCodecPreferences: () => {
+      throw new Error('Invalid codec preferences: Missing codec from send codec capabilities.');
+    },
+  };
+}
+
+describe('preferH264', () => {
+  it('asks for H264 only', () => {
+    const preferred: RTCRtpCodec[] = [];
+    preferH264(transceiverThatAccepts(preferred), [vp8, h264]);
+    expect(preferred).toEqual([h264]);
+  });
+
+  it('keeps the stream alive when the browser rejects the preferences', () => {
+    expect(() => preferH264(transceiverThatRejectsPreferences(), [vp8, h264])).not.toThrow();
   });
 });
