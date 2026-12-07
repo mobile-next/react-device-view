@@ -1968,6 +1968,17 @@ var AvcStream = class {
 };
 
 // src/streams/WebRtcStream.ts
+function preferH264(transceiver, codecs) {
+  const h264 = codecs.filter((codec) => codec.mimeType === "video/H264");
+  if (h264.length === 0) {
+    return;
+  }
+  try {
+    transceiver.setCodecPreferences(h264);
+  } catch (error) {
+    console.warn("device-view: browser rejected H264 codec preferences, using default negotiation:", error);
+  }
+}
 function isSessionClosedError(message) {
   return /existed but closed|already-closed session/i.test(message);
 }
@@ -2137,13 +2148,12 @@ var WebRtcStream = class {
     }
   }
   setupH264Transceiver() {
-    if (!this.pc) return;
+    if (!this.pc) {
+      return;
+    }
     const transceiver = this.pc.addTransceiver("video", { direction: "recvonly" });
     const codecs = RTCRtpReceiver.getCapabilities("video")?.codecs || [];
-    const h264 = codecs.filter((codec) => codec.mimeType === "video/H264");
-    if (h264.length > 0) {
-      transceiver.setCodecPreferences(h264);
-    }
+    preferH264(transceiver, codecs);
   }
   async createAndSetOffer() {
     if (!this.pc) {
