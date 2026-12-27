@@ -20,7 +20,7 @@ export interface DeviceStreamProps {
   isBooting?: boolean; // show a fake boot screen over the stream until frames arrive
   bootSequence?: BootSequence;
   onTap: (x: number, y: number) => void;
-  onGesture: (points: Array<GesturePoint>) => void;
+  onGesture: (points: Array<GesturePoint>) => unknown;
   onKeyDown: (key: string) => void;
   onRotateDevice?: () => void;
   onTakeScreenshot: () => void;

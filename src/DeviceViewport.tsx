@@ -1,7 +1,8 @@
-import React, { Ref, useRef, useState } from 'react';
+import React, { Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { ScreenSize, GesturePoint, StreamRenderMode, BootSequence } from './types';
 import { BootScreen } from './BootScreen';
 import { toScreenCoords } from './screenCoords';
+import { createWheelScroller, toDeviceDelta, wheelSwipe, WHEEL_SCROLL_ENABLED } from './wheelScroll';
 
 export enum DeviceState {
   UNKNOWN = "UNKNOWN",
@@ -46,10 +47,16 @@ const emptyGestureState: GestureState = {
   path: []
 };
 
+// Hands the element to the caller's ref, which may be an object or a callback.
+function assignRef<T>(ref: Ref<T> | undefined, element: T | null) {
+  if (typeof ref === 'function') return ref(element);
+  if (ref) ref.current = element;
+}
+
 export const DeviceViewport: React.FC<{
   screenSize: ScreenSize;
   onTap: (x: number, y: number) => void;
-  onGesture: (points: Array<GesturePoint>) => void;
+  onGesture: (points: Array<GesturePoint>) => unknown; // a returned promise holds back the next wheel swipe
   connectProgressMessage?: string;
   streamMode?: StreamRenderMode;
   videoRef?: Ref<HTMLVideoElement | null>;
@@ -78,12 +85,27 @@ export const DeviceViewport: React.FC<{
   const convertToScreenCoords = (clientX: number, clientY: number, element: HTMLCanvasElement | HTMLVideoElement) =>
     toScreenCoords(clientX, clientY, element.getBoundingClientRect(), screenSize);
 
+  const streamElement = useRef<HTMLElement | null>(null);
+  const wheelScroller = useRef<ReturnType<typeof createWheelScroller> | null>(null);
+
+  const attachVideo = useCallback((element: HTMLVideoElement | null) => {
+    streamElement.current = element;
+    return assignRef(videoRef, element);
+  }, [videoRef]);
+
+  const attachCanvas = useCallback((element: HTMLCanvasElement | null) => {
+    streamElement.current = element;
+    return assignRef(canvasRef, element);
+  }, [canvasRef]);
+
   const updateGesture = (newState: GestureState) => {
     gestureRef.current = newState;
     setGestureState(newState);
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement | HTMLVideoElement>) => {
+    // A swipe still waiting would run after this press, on whatever screen the press opened.
+    wheelScroller.current?.cancel();
     const coords = convertToScreenCoords(e.clientX, e.clientY, e.currentTarget);
     const now = Date.now();
     updateGesture({
@@ -144,6 +166,38 @@ export const DeviceViewport: React.FC<{
     handleMouseUp(e);
   };
 
+  // The listener below outlives a render, so it reads the current props from here.
+  const wheelProps = useRef({ onGesture, screenSize });
+  wheelProps.current = { onGesture, screenSize };
+
+  // Not onWheel: React's wheel listener is passive, so it cannot stop the page from scrolling.
+  useEffect(() => {
+    const element = streamElement.current;
+    if (!WHEEL_SCROLL_ENABLED || state !== DeviceState.CONNECTED || !element) return;
+
+    const scroller = createWheelScroller((movement) => {
+      const points = wheelSwipe(movement, wheelProps.current.screenSize);
+      if (points.length > 0) return wheelProps.current.onGesture(points);
+    });
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // a trackpad pinch, or browser zoom
+      e.preventDefault();
+      if (gestureRef.current.points.length > 0) return; // the mouse button is down
+      const rect = element.getBoundingClientRect();
+      const { screenX, screenY } = toScreenCoords(e.clientX, e.clientY, rect, wheelProps.current.screenSize);
+      scroller.add({ ...toDeviceDelta(e, rect, wheelProps.current.screenSize), x: screenX, y: screenY });
+    };
+
+    wheelScroller.current = scroller;
+    element.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', handleWheel);
+      scroller.cancel();
+      wheelScroller.current = null;
+    };
+  }, [state, streamMode]);
+
   const streamStyle: React.CSSProperties = {
     cursor: 'crosshair',
     width: '100%',
@@ -184,7 +238,7 @@ export const DeviceViewport: React.FC<{
         <>
           {streamMode === 'video' ? (
             <video
-              ref={videoRef}
+              ref={attachVideo}
               style={streamStyle}
               autoPlay
               playsInline
@@ -198,7 +252,7 @@ export const DeviceViewport: React.FC<{
             />
           ) : (
             <canvas
-              ref={canvasRef}
+              ref={attachCanvas}
               style={streamStyle}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}

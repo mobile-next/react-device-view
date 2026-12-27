@@ -361,7 +361,7 @@ declare enum DeviceState {
 declare const DeviceViewport: React.FC<{
     screenSize: ScreenSize;
     onTap: (x: number, y: number) => void;
-    onGesture: (points: Array<GesturePoint>) => void;
+    onGesture: (points: Array<GesturePoint>) => unknown;
     connectProgressMessage?: string;
     streamMode?: StreamRenderMode;
     videoRef?: Ref<HTMLVideoElement | null>;
@@ -386,7 +386,7 @@ interface DeviceStreamProps {
     isBooting?: boolean;
     bootSequence?: BootSequence;
     onTap: (x: number, y: number) => void;
-    onGesture: (points: Array<GesturePoint>) => void;
+    onGesture: (points: Array<GesturePoint>) => unknown;
     onKeyDown: (key: string) => void;
     onRotateDevice?: () => void;
     onTakeScreenshot: () => void;

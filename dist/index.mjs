@@ -1,4 +1,4 @@
-import { forwardRef, useRef, useImperativeHandle, useState, useEffect } from 'react';
+import { forwardRef, useRef, useImperativeHandle, useState, useEffect, useCallback } from 'react';
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 
 // src/DeviceView.tsx
@@ -909,6 +909,89 @@ function toScreenCoords(clientX, clientY, rect, screenSize) {
   const screenY = clamp(Math.floor(y / rect.height * screenSize.height), 0, screenSize.height - 1);
   return { x, y, screenX, screenY };
 }
+var COLLECT_MS = 50;
+var SWIPE_MS = 100;
+var PIXELS_PER_LINE = 16;
+var MIN_TRAVEL = 0.04;
+var EDGE_MARGIN = 0.1;
+var clamp2 = (value, min, max) => Math.min(Math.max(value, min), max);
+function toDeviceDelta(event, rect, screenSize) {
+  const unitX = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? PIXELS_PER_LINE : rect.width;
+  const unitY = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? PIXELS_PER_LINE : rect.height;
+  return {
+    dx: event.deltaX * unitX * screenSize.width / rect.width,
+    dy: event.deltaY * unitY * screenSize.height / rect.height
+  };
+}
+function fingerTravel(delta, pointer, size) {
+  const min = Math.ceil(size * EDGE_MARGIN);
+  const max = Math.floor(size * (1 - EDGE_MARGIN));
+  const distance = Math.round(clamp2(Math.abs(delta), size * MIN_TRAVEL, max - min));
+  if (delta > 0) {
+    const start2 = clamp2(pointer, min + distance, max);
+    return { start: start2, end: start2 - distance };
+  }
+  const start = clamp2(pointer, min, max - distance);
+  return { start, end: start + distance };
+}
+function wheelSwipe({ dx, dy, x, y }, screenSize) {
+  if (dx === 0 && dy === 0) return [];
+  let from = { x, y };
+  let to = { x, y };
+  if (Math.abs(dy) >= Math.abs(dx)) {
+    const { start, end } = fingerTravel(dy, y, screenSize.height);
+    from = { x, y: start };
+    to = { x, y: end };
+  } else {
+    const { start, end } = fingerTravel(dx, x, screenSize.width);
+    from = { x: start, y };
+    to = { x: end, y };
+  }
+  return [
+    { ...from, duration: 0 },
+    { ...to, duration: SWIPE_MS },
+    // The finger rests before it lifts, so the device does not add a fling of its own to the
+    // momentum a trackpad already sends. onGesture gives the last point a fixed 100 ms.
+    { ...to, duration: SWIPE_MS }
+  ];
+}
+function createWheelScroller(send) {
+  let pending = null;
+  let timer;
+  let isSending = false;
+  const schedule = () => {
+    if (pending && !isSending && timer === void 0) {
+      timer = setTimeout(flush, COLLECT_MS);
+    }
+  };
+  const flush = async () => {
+    timer = void 0;
+    const movement = pending;
+    pending = null;
+    if (!movement) return;
+    isSending = true;
+    try {
+      await send(movement);
+    } catch (error) {
+      console.error("device-view: error sending a wheel swipe:", error);
+    } finally {
+      isSending = false;
+      schedule();
+    }
+  };
+  return {
+    add({ dx, dy, x, y }) {
+      pending = { dx: (pending?.dx ?? 0) + dx, dy: (pending?.dy ?? 0) + dy, x, y };
+      schedule();
+    },
+    // Forgets what was not sent yet.
+    cancel() {
+      clearTimeout(timer);
+      timer = void 0;
+      pending = null;
+    }
+  };
+}
 var DeviceState = /* @__PURE__ */ ((DeviceState3) => {
   DeviceState3["UNKNOWN"] = "UNKNOWN";
   DeviceState3["BOOTING"] = "BOOTING";
@@ -936,6 +1019,10 @@ var emptyGestureState = {
   points: [],
   path: []
 };
+function assignRef(ref, element) {
+  if (typeof ref === "function") return ref(element);
+  if (ref) ref.current = element;
+}
 var DeviceViewport = ({
   screenSize,
   onTap,
@@ -953,11 +1040,22 @@ var DeviceViewport = ({
   const [gestureState, setGestureState] = useState(emptyGestureState);
   const gestureRef = useRef(emptyGestureState);
   const convertToScreenCoords = (clientX, clientY, element) => toScreenCoords(clientX, clientY, element.getBoundingClientRect(), screenSize);
+  const streamElement = useRef(null);
+  const wheelScroller = useRef(null);
+  const attachVideo = useCallback((element) => {
+    streamElement.current = element;
+    return assignRef(videoRef, element);
+  }, [videoRef]);
+  const attachCanvas = useCallback((element) => {
+    streamElement.current = element;
+    return assignRef(canvasRef, element);
+  }, [canvasRef]);
   const updateGesture = (newState) => {
     gestureRef.current = newState;
     setGestureState(newState);
   };
   const handleMouseDown = (e) => {
+    wheelScroller.current?.cancel();
     const coords = convertToScreenCoords(e.clientX, e.clientY, e.currentTarget);
     const now = Date.now();
     updateGesture({
@@ -1011,6 +1109,31 @@ var DeviceViewport = ({
     }
     handleMouseUp(e);
   };
+  const wheelProps = useRef({ onGesture, screenSize });
+  wheelProps.current = { onGesture, screenSize };
+  useEffect(() => {
+    const element = streamElement.current;
+    if (state !== "CONNECTED" /* CONNECTED */ || !element) return;
+    const scroller = createWheelScroller((movement) => {
+      const points = wheelSwipe(movement, wheelProps.current.screenSize);
+      if (points.length > 0) return wheelProps.current.onGesture(points);
+    });
+    const handleWheel = (e) => {
+      if (e.ctrlKey) return;
+      e.preventDefault();
+      if (gestureRef.current.points.length > 0) return;
+      const rect = element.getBoundingClientRect();
+      const { screenX, screenY } = toScreenCoords(e.clientX, e.clientY, rect, wheelProps.current.screenSize);
+      scroller.add({ ...toDeviceDelta(e, rect, wheelProps.current.screenSize), x: screenX, y: screenY });
+    };
+    wheelScroller.current = scroller;
+    element.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      element.removeEventListener("wheel", handleWheel);
+      scroller.cancel();
+      wheelScroller.current = null;
+    };
+  }, [state, streamMode]);
   const streamStyle = {
     cursor: "crosshair",
     width: "100%",
@@ -1039,7 +1162,7 @@ var DeviceViewport = ({
       streamMode === "video" ? /* @__PURE__ */ jsx(
         "video",
         {
-          ref: videoRef,
+          ref: attachVideo,
           style: streamStyle,
           autoPlay: true,
           playsInline: true,
@@ -1054,7 +1177,7 @@ var DeviceViewport = ({
       ) : /* @__PURE__ */ jsx(
         "canvas",
         {
-          ref: canvasRef,
+          ref: attachCanvas,
           style: streamStyle,
           onMouseDown: handleMouseDown,
           onMouseMove: handleMouseMove,
