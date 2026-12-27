@@ -1,7 +1,8 @@
 import { GesturePoint, ScreenSize } from './types';
 
-// Kill switch: false turns wheel and trackpad scrolling off, and the wheel scrolls the page again.
-export const WHEEL_SCROLL_ENABLED = true;
+// Kill switch: while false, the wheel scrolls the page and never reaches the device.
+// Off because on Android a scroll sometimes taps what is under the pointer (TASK-0607).
+export const WHEEL_SCROLL_ENABLED: boolean = false;
 
 // Wheel events that arrive this close together become one swipe.
 const COLLECT_MS = 50;
