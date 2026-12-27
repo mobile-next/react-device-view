@@ -1,4 +1,4 @@
-import React, { RefObject } from 'react';
+import React, { Ref } from 'react';
 
 declare enum DevicePlatform {
     IOS = "ios",
@@ -361,11 +361,11 @@ declare enum DeviceState {
 declare const DeviceViewport: React.FC<{
     screenSize: ScreenSize;
     onTap: (x: number, y: number) => void;
-    onGesture: (points: Array<GesturePoint>) => void | Promise<void>;
+    onGesture: (points: Array<GesturePoint>) => unknown;
     connectProgressMessage?: string;
     streamMode?: StreamRenderMode;
-    videoRef?: RefObject<HTMLVideoElement | null>;
-    canvasRef: RefObject<HTMLCanvasElement | null>;
+    videoRef?: Ref<HTMLVideoElement | null>;
+    canvasRef: Ref<HTMLCanvasElement>;
     state: DeviceState;
     isBooting?: boolean;
     bootSequence?: BootSequence;
@@ -386,7 +386,7 @@ interface DeviceStreamProps {
     isBooting?: boolean;
     bootSequence?: BootSequence;
     onTap: (x: number, y: number) => void;
-    onGesture: (points: Array<GesturePoint>) => void | Promise<void>;
+    onGesture: (points: Array<GesturePoint>) => unknown;
     onKeyDown: (key: string) => void;
     onRotateDevice?: () => void;
     onTakeScreenshot: () => void;

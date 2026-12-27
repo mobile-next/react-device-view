@@ -87,6 +87,32 @@ describe('createWheelScroller', () => {
     expect(send).toHaveBeenLastCalledWith(down(50));
   });
 
+  it('keeps scrolling after a swipe fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const send = vi.fn().mockRejectedValueOnce(new Error('device released'));
+    const scroller = createWheelScroller(send);
+    scroller.add(down(10));
+    await vi.runAllTimersAsync();
+    scroller.add(down(20));
+    await vi.runAllTimersAsync();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenLastCalledWith(down(20));
+    log.mockRestore();
+  });
+
+  it('drops what arrived during a swipe when cancelled', async () => {
+    let finish = () => {};
+    const send = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    const scroller = createWheelScroller(send);
+    scroller.add(down(10));
+    await vi.runAllTimersAsync();
+    scroller.add(down(20));
+    scroller.cancel();
+    finish();
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('sends nothing after cancel', async () => {
     const send = vi.fn();
     const scroller = createWheelScroller(send);

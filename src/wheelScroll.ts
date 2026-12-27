@@ -99,6 +99,8 @@ export function createWheelScroller(send: (movement: WheelMovement) => unknown) 
     isSending = true;
     try {
       await send(movement);
+    } catch (error) {
+      console.error('device-view: error sending a wheel swipe:', error);
     } finally {
       isSending = false;
       schedule();

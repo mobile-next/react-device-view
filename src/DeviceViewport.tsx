@@ -1,4 +1,4 @@
-import React, { RefObject, useEffect, useRef, useState } from 'react';
+import React, { Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { ScreenSize, GesturePoint, StreamRenderMode, BootSequence } from './types';
 import { BootScreen } from './BootScreen';
 import { toScreenCoords } from './screenCoords';
@@ -47,14 +47,20 @@ const emptyGestureState: GestureState = {
   path: []
 };
 
+// Hands the element to the caller's ref, which may be an object or a callback.
+function assignRef<T>(ref: Ref<T> | undefined, element: T | null) {
+  if (typeof ref === 'function') return ref(element);
+  if (ref) ref.current = element;
+}
+
 export const DeviceViewport: React.FC<{
   screenSize: ScreenSize;
   onTap: (x: number, y: number) => void;
-  onGesture: (points: Array<GesturePoint>) => void | Promise<void>;
+  onGesture: (points: Array<GesturePoint>) => unknown; // a returned promise holds back the next wheel swipe
   connectProgressMessage?: string;
   streamMode?: StreamRenderMode;
-  videoRef?: RefObject<HTMLVideoElement | null>;
-  canvasRef: RefObject<HTMLCanvasElement | null>;
+  videoRef?: Ref<HTMLVideoElement | null>;
+  canvasRef: Ref<HTMLCanvasElement>;
   state: DeviceState;
   isBooting?: boolean; // fake boot screen until the first stream frame lands
   bootSequence?: BootSequence;
@@ -79,12 +85,27 @@ export const DeviceViewport: React.FC<{
   const convertToScreenCoords = (clientX: number, clientY: number, element: HTMLCanvasElement | HTMLVideoElement) =>
     toScreenCoords(clientX, clientY, element.getBoundingClientRect(), screenSize);
 
+  const streamElement = useRef<HTMLElement | null>(null);
+  const wheelScroller = useRef<ReturnType<typeof createWheelScroller> | null>(null);
+
+  const attachVideo = useCallback((element: HTMLVideoElement | null) => {
+    streamElement.current = element;
+    return assignRef(videoRef, element);
+  }, [videoRef]);
+
+  const attachCanvas = useCallback((element: HTMLCanvasElement | null) => {
+    streamElement.current = element;
+    return assignRef(canvasRef, element);
+  }, [canvasRef]);
+
   const updateGesture = (newState: GestureState) => {
     gestureRef.current = newState;
     setGestureState(newState);
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement | HTMLVideoElement>) => {
+    // A swipe still waiting would run after this press, on whatever screen the press opened.
+    wheelScroller.current?.cancel();
     const coords = convertToScreenCoords(e.clientX, e.clientY, e.currentTarget);
     const now = Date.now();
     updateGesture({
@@ -151,7 +172,7 @@ export const DeviceViewport: React.FC<{
 
   // Not onWheel: React's wheel listener is passive, so it cannot stop the page from scrolling.
   useEffect(() => {
-    const element: HTMLElement | null | undefined = streamMode === 'video' ? videoRef?.current : canvasRef.current;
+    const element = streamElement.current;
     if (!WHEEL_SCROLL_ENABLED || state !== DeviceState.CONNECTED || !element) return;
 
     const scroller = createWheelScroller((movement) => {
@@ -168,12 +189,14 @@ export const DeviceViewport: React.FC<{
       scroller.add({ ...toDeviceDelta(e, rect, wheelProps.current.screenSize), x: screenX, y: screenY });
     };
 
+    wheelScroller.current = scroller;
     element.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
       element.removeEventListener('wheel', handleWheel);
       scroller.cancel();
+      wheelScroller.current = null;
     };
-  }, [state, streamMode, videoRef, canvasRef]);
+  }, [state, streamMode]);
 
   const streamStyle: React.CSSProperties = {
     cursor: 'crosshair',
@@ -215,7 +238,7 @@ export const DeviceViewport: React.FC<{
         <>
           {streamMode === 'video' ? (
             <video
-              ref={videoRef}
+              ref={attachVideo}
               style={streamStyle}
               autoPlay
               playsInline
@@ -229,7 +252,7 @@ export const DeviceViewport: React.FC<{
             />
           ) : (
             <canvas
-              ref={canvasRef}
+              ref={attachCanvas}
               style={streamStyle}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
