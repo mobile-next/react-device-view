@@ -1,7 +1,8 @@
-import React, { Ref, useRef, useState } from 'react';
+import React, { RefObject, useEffect, useRef, useState } from 'react';
 import { ScreenSize, GesturePoint, StreamRenderMode, BootSequence } from './types';
 import { BootScreen } from './BootScreen';
 import { toScreenCoords } from './screenCoords';
+import { createWheelScroller, toDeviceDelta, wheelSwipe, WHEEL_SCROLL_ENABLED } from './wheelScroll';
 
 export enum DeviceState {
   UNKNOWN = "UNKNOWN",
@@ -49,11 +50,11 @@ const emptyGestureState: GestureState = {
 export const DeviceViewport: React.FC<{
   screenSize: ScreenSize;
   onTap: (x: number, y: number) => void;
-  onGesture: (points: Array<GesturePoint>) => void;
+  onGesture: (points: Array<GesturePoint>) => void | Promise<void>;
   connectProgressMessage?: string;
   streamMode?: StreamRenderMode;
-  videoRef?: Ref<HTMLVideoElement | null>;
-  canvasRef: Ref<HTMLCanvasElement>;
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  canvasRef: RefObject<HTMLCanvasElement | null>;
   state: DeviceState;
   isBooting?: boolean; // fake boot screen until the first stream frame lands
   bootSequence?: BootSequence;
@@ -143,6 +144,36 @@ export const DeviceViewport: React.FC<{
     }
     handleMouseUp(e);
   };
+
+  // The listener below outlives a render, so it reads the current props from here.
+  const wheelProps = useRef({ onGesture, screenSize });
+  wheelProps.current = { onGesture, screenSize };
+
+  // Not onWheel: React's wheel listener is passive, so it cannot stop the page from scrolling.
+  useEffect(() => {
+    const element: HTMLElement | null | undefined = streamMode === 'video' ? videoRef?.current : canvasRef.current;
+    if (!WHEEL_SCROLL_ENABLED || state !== DeviceState.CONNECTED || !element) return;
+
+    const scroller = createWheelScroller((movement) => {
+      const points = wheelSwipe(movement, wheelProps.current.screenSize);
+      if (points.length > 0) return wheelProps.current.onGesture(points);
+    });
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // a trackpad pinch, or browser zoom
+      e.preventDefault();
+      if (gestureRef.current.points.length > 0) return; // the mouse button is down
+      const rect = element.getBoundingClientRect();
+      const { screenX, screenY } = toScreenCoords(e.clientX, e.clientY, rect, wheelProps.current.screenSize);
+      scroller.add({ ...toDeviceDelta(e, rect, wheelProps.current.screenSize), x: screenX, y: screenY });
+    };
+
+    element.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', handleWheel);
+      scroller.cancel();
+    };
+  }, [state, streamMode, videoRef, canvasRef]);
 
   const streamStyle: React.CSSProperties = {
     cursor: 'crosshair',
